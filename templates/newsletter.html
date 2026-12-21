@@ -1,163 +1,97 @@
+{#
+  Modèle du mail. Trois niveaux : phare, À lire, En bref.
+  Une photo est affichée si elle existe ; sinon le texte prend toute la largeur.
+  Tableaux et styles en ligne : c'est ce qu'Outlook comprend.
+#}
+{% set f = "font-family:Arial,Helvetica,sans-serif;" %}
+{% macro meta(a) %}{{ a.source }} · {{ jour(a.date) }}{% if a.langue == "fr" %} · en français{% endif %}{% if a.augmente %} · <b style="color:#2f5a38;">véhicule augmenté</b>{% endif %}{% endmacro %}
 <!DOCTYPE html>
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Revue Huginn N°{{ issue_number_padded }}</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>HUGINN n° {{ numero }}</title>
+<style>@media (max-width:520px){.pad{padding-left:16px!important;padding-right:16px!important}.vig{width:104px!important}.vig img{width:104px!important}.t1{font-size:22px!important}}</style>
 </head>
-<body style="margin:0;padding:0;" bgcolor="#1A1A1A">
+<body style="margin:0;padding:0;background-color:#e9eeea;">
+<div style="display:none;max-height:0;overflow:hidden;">{{ apercu }}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#e9eeea"><tr><td align="center" style="padding:20px 8px;">
+<table role="presentation" width="640" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:640px;background-color:#ffffff;">
 
-<div style="display:none;max-height:0;overflow:hidden;font-size:1px;color:#1A1A1A;">Huginn N°{{ issue_number_padded }} · {{ total_articles }} articles · {{ start_date_short }} → {{ end_date_short }}</div>
+<tr><td class="pad" bgcolor="#D9E8D6" style="background-color:#D9E8D6;padding:14px 28px;border-bottom:3px solid #333F48;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+    <td width="56" valign="middle"><img src="{{ logo_arquus }}" width="48" alt="ARQUUS" style="display:block;width:48px;height:auto;border:0;color:#333F48;"></td>
+    <td valign="middle" style="padding-left:14px;{{ f }}color:#333F48;font-size:13px;line-height:1.45;"><span style="font-size:22px;font-weight:bold;color:#333F48;">HUGINN</span><br>{{ date }} · n° {{ numero }}</td>
+    <td width="60" align="right" valign="middle"><img src="{{ logo_huginn }}" width="56" alt="HUGINN" style="display:block;width:56px;height:auto;border:0;color:#333F48;"></td>
+  </tr></table>
+</td></tr>
 
-<table width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#1A1A1A">
-<tr><td align="center" style="padding:30px 12px;" bgcolor="#1A1A1A">
-<table width="680" cellpadding="0" cellspacing="0" border="0" bgcolor="#FFFFFF" style="max-width:680px;">
+{% if phare.photo %}
+<tr><td><a href="{{ phare.lien }}"><img src="{{ phare.photo }}" width="640" alt="" style="display:block;width:100%;max-width:640px;height:auto;border:0;"></a></td></tr>
+{% elif phare.chiffre %}
+<tr><td class="pad" bgcolor="#333F48" style="background-color:#333F48;padding:20px 28px;">
+  <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+    <td valign="middle" style="{{ f }}font-size:54px;line-height:1;font-weight:bold;color:#D9E8D6;white-space:nowrap;">{{ phare.chiffre.valeur }}</td>
+    <td valign="middle" style="padding-left:20px;{{ f }}font-size:16px;line-height:1.4;color:#ffffff;">{{ phare.chiffre.legende }}</td>
+  </tr></table>
+</td></tr>
+{% endif %}
 
-  <!-- ===== MASTHEAD ===== -->
-  <tr>
-    <td bgcolor="#D9E8D6" style="background-color:#D9E8D6;padding:18px 32px 16px;">
-      <table width="100%" cellpadding="0" cellspacing="0" border="0" style="border-bottom:1px solid #BDD1B9;padding-bottom:14px;margin-bottom:14px;">
-        <tr>
-          <td width="33%" align="left" valign="middle">
-            {% if arquus_dark_b64 %}<img src="{{ arquus_dark_b64 }}" width="72" alt="ARQUUS" style="display:block;width:72px;height:auto;border:0;">{% endif %}
-          </td>
-          <td width="34%" align="center" valign="middle">
-            <span style="font-family:Arial,Helvetica,sans-serif;font-weight:bold;font-size:38px;letter-spacing:10px;text-transform:uppercase;color:#333F48;display:block;text-align:center;padding-left:10px;">Huginn</span>
-          </td>
-          <td width="33%" align="right" valign="middle">
-            {% if huginn_b64 %}<img src="{{ huginn_b64 }}" width="100" alt="HUGINN" style="display:block;width:100px;height:auto;border:0;margin-left:auto;margin-right:-10px;">{% endif %}
-          </td>
-        </tr>
-      </table>
-      <table width="100%" cellpadding="0" cellspacing="0" border="0">
-        <tr>
-          <td align="left"><span style="font-family:Arial,Helvetica,sans-serif;font-weight:bold;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:#333F48;">◆ N°{{ issue_number_padded }}</span></td>
-          <td align="center"><span style="font-family:Arial,Helvetica,sans-serif;font-weight:bold;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:#333F48;">Revue de veille défense · ARQUUS</span></td>
-          <td align="right"><span style="font-family:Arial,Helvetica,sans-serif;font-weight:bold;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:#333F48;">{{ start_date_label }} → {{ end_date_label }}</span></td>
-        </tr>
-      </table>
+<tr><td class="pad" style="padding:22px 28px 6px;">
+  <p style="margin:0 0 6px;{{ f }}font-size:13px;line-height:1.4;color:#53606a;">{{ meta(phare) }}</p>
+  <h1 class="t1" style="margin:0 0 12px;{{ f }}font-size:26px;line-height:1.18;font-weight:bold;"><a href="{{ phare.lien }}" style="color:#101417;text-decoration:none;">{{ phare.titre }}</a></h1>
+  {% if phare.resume %}<p style="margin:0 0 14px;{{ f }}font-size:16px;line-height:1.5;color:#101417;">{{ phare.resume }}</p>{% endif %}
+
+  <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="#333F48" style="background-color:#333F48;"><a href="{{ phare.lien }}" style="display:inline-block;padding:12px 20px;{{ f }}font-size:15px;font-weight:bold;color:#ffffff;text-decoration:none;">Lire l’article sur {{ phare.source }} →</a></td></tr></table>
+</td></tr>
+
+{% if a_lire %}
+<tr><td class="pad" style="padding:24px 28px 0;">
+  <p style="margin:0;padding-bottom:7px;border-bottom:2px solid #333F48;{{ f }}font-size:16px;font-weight:bold;color:#333F48;">À lire</p>
+  {% for a in a_lire %}
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-bottom:1px solid #d5dbd8;"><tr>
+    <td valign="top" style="padding:16px 0;">
+      <p style="margin:0 0 4px;{{ f }}font-size:13px;line-height:1.4;color:#53606a;">{{ meta(a) }}</p>
+      <p style="margin:0 0 6px;{{ f }}font-size:18px;line-height:1.28;font-weight:bold;"><a href="{{ a.lien }}" style="color:#101417;text-decoration:none;">{{ a.titre }}</a></p>
+      {% if a.resume %}<p style="margin:0 0 6px;{{ f }}font-size:15px;line-height:1.5;color:#101417;">{{ a.resume }}</p>{% endif %}
+
+
+      <p style="margin:0;{{ f }}font-size:15px;"><a href="{{ a.lien }}" style="color:#1c4f8a;font-weight:bold;text-decoration:underline;">Lire sur {{ a.source }} →</a></p>
     </td>
-  </tr>
-  <tr><td bgcolor="#333F48" height="3" style="background-color:#333F48;font-size:0;line-height:0;">&nbsp;</td></tr>
+    {% if a.photo %}
+    <td class="vig" width="176" valign="top" align="right" style="width:176px;padding:20px 0 16px 16px;"><a href="{{ a.lien }}"><img src="{{ a.photo }}" width="160" alt="" style="display:block;width:160px;height:auto;border:0;"></a></td>
+    {% endif %}
+  </tr></table>
+  {% endfor %}
+</td></tr>
+{% endif %}
 
-  <!-- ===== GRILLE ARTICLES (liste plate, 2 colonnes) ===== -->
-  <tr>
-    <td bgcolor="#FFFFFF" style="background-color:#FFFFFF;padding:24px 32px 20px;">
+{% if en_bref %}
+<tr><td class="pad" style="padding:24px 28px 0;">
+  <p style="margin:0;padding-bottom:7px;border-bottom:2px solid #333F48;{{ f }}font-size:16px;font-weight:bold;color:#333F48;">En bref</p>
+  {% for a in en_bref %}
+  <p style="margin:0;padding:11px 0;border-bottom:1px solid #d5dbd8;{{ f }}font-size:15px;line-height:1.45;"><a href="{{ a.lien }}" style="color:#1c4f8a;text-decoration:underline;">{{ a.titre }} →</a><br><span style="font-size:13px;color:#53606a;">{{ meta(a) }}</span></p>
+  {% endfor %}
+</td></tr>
+{% endif %}
 
-      {% for i in range(0, articles|length, 2) %}
-      <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:{% if i + 2 < articles|length %}18px{% else %}0{% endif %};">
-        <tr valign="top">
-
-          <!-- Article gauche -->
-          <td width="49%" style="padding-right:6px;">
-            {% set a = articles[i] %}
-            <a href="{{ a.link }}" style="text-decoration:none;display:block;color:#000000;">
-              <img src="{{ a.image_url }}" width="308" alt="" style="display:block;width:100%;height:175px;object-fit:cover;border:0;margin-bottom:8px;">
-              <p style="margin:0 0 5px 0;font-family:Arial,Helvetica,sans-serif;font-weight:bold;font-size:9px;letter-spacing:2px;text-transform:uppercase;color:#6B7178;">{{ a.source }} · {{ a.date[:10] }}</p>
-              <p style="margin:0 0 10px 0;font-family:Arial,Helvetica,sans-serif;font-weight:bold;font-size:16px;line-height:1.3;color:#000000;">{{ a.title_fr }}</p>
-            </a>
-            <table cellpadding="0" cellspacing="0" border="0">
-              <tr><td style="border:1.5px solid #333F48;">
-                <a href="{{ a.link }}" style="display:inline-block;font-family:Arial,Helvetica,sans-serif;font-weight:bold;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:#333F48;text-decoration:none;padding:7px 14px;">Lire →</a>
-              </td></tr>
-            </table>
-          </td>
-
-          <!-- Séparateur -->
-          <td width="2%" bgcolor="#E0DED7" style="background-color:#E0DED7;width:1px;">&nbsp;</td>
-
-          <!-- Article droit -->
-          <td width="49%" style="padding-left:6px;">
-            {% if i+1 < articles|length %}
-            {% set b = articles[i+1] %}
-            <a href="{{ b.link }}" style="text-decoration:none;display:block;color:#000000;">
-              <img src="{{ b.image_url }}" width="308" alt="" style="display:block;width:100%;height:175px;object-fit:cover;border:0;margin-bottom:8px;">
-              <p style="margin:0 0 5px 0;font-family:Arial,Helvetica,sans-serif;font-weight:bold;font-size:9px;letter-spacing:2px;text-transform:uppercase;color:#6B7178;">{{ b.source }} · {{ b.date[:10] }}</p>
-              <p style="margin:0 0 10px 0;font-family:Arial,Helvetica,sans-serif;font-weight:bold;font-size:16px;line-height:1.3;color:#000000;">{{ b.title_fr }}</p>
-            </a>
-            <table cellpadding="0" cellspacing="0" border="0">
-              <tr><td style="border:1.5px solid #333F48;">
-                <a href="{{ b.link }}" style="display:inline-block;font-family:Arial,Helvetica,sans-serif;font-weight:bold;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:#333F48;text-decoration:none;padding:7px 14px;">Lire →</a>
-              </td></tr>
-            </table>
-            {% endif %}
-          </td>
-
-        </tr>
-      </table>
-
-      {% if i + 2 < articles|length %}
-      <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:18px;">
-        <tr><td bgcolor="#E0DED7" height="1" style="background-color:#E0DED7;font-size:0;line-height:0;">&nbsp;</td></tr>
-      </table>
-      {% endif %}
-      {% endfor %}
-
-    </td>
-  </tr>
-
-  <!-- ===== ARCHIVE (mis en valeur) ===== -->
-  <tr><td bgcolor="#333F48" height="2" style="background-color:#333F48;font-size:0;line-height:0;">&nbsp;</td></tr>
-  <tr>
-    <td bgcolor="#D9E8D6" style="background-color:#D9E8D6;padding:20px 32px;text-align:center;">
-      <p style="margin:0 0 12px 0;font-family:Arial,Helvetica,sans-serif;font-weight:bold;font-size:11px;letter-spacing:3px;text-transform:uppercase;color:#333F48;">◆ Toutes les éditions passées</p>
-      <table cellpadding="0" cellspacing="0" border="0" align="center">
-        <tr>
-          <td bgcolor="#333F48" style="background-color:#333F48;">
-            <a href="{{ archive_index_url }}" style="display:inline-block;font-family:Arial,Helvetica,sans-serif;font-weight:bold;font-size:13px;letter-spacing:3px;text-transform:uppercase;color:#D9E8D6;text-decoration:none;padding:14px 32px;">
-              Consulter les archives →
-            </a>
-          </td>
-        </tr>
-      </table>
-    </td>
-  </tr>
-  <tr><td bgcolor="#333F48" height="2" style="background-color:#333F48;font-size:0;line-height:0;">&nbsp;</td></tr>
-
-  <!-- ===== DISCLAIMER IA ===== -->
-  <tr>
-    <td bgcolor="#333F48" style="background-color:#333F48;padding:16px 32px;">
-      <table width="100%" cellpadding="0" cellspacing="0" border="0">
-        <tr valign="middle">
-          <td width="32" align="center" style="padding-right:14px;">
-            <span style="font-family:Arial,Helvetica,sans-serif;font-size:22px;line-height:1;">⚠</span>
-          </td>
-          <td>
-            <p style="margin:0;font-family:Arial,Helvetica,sans-serif;font-weight:bold;font-size:12px;line-height:1.6;color:#D9E8D6;font-style:italic;">Cette revue est générée automatiquement par intelligence artificielle à partir de sources publiques. Les informations présentées peuvent contenir des erreurs ou des imprécisions — consultez toujours les articles originaux avant toute décision.</p>
-          </td>
-        </tr>
-      </table>
-    </td>
-  </tr>
-
-  <!-- ===== CONTACT (compact) ===== -->
-  <tr>
-    <td bgcolor="#000000" style="background-color:#000000;padding:18px 32px;text-align:center;">
-      <p style="margin:0 0 12px 0;font-family:Arial,Helvetica,sans-serif;font-weight:bold;font-size:11px;color:#FFFFFF;letter-spacing:1px;">Une suggestion ou une idée d'amélioration&nbsp;?</p>
-      <table cellpadding="0" cellspacing="0" border="0" align="center">
-        <tr>
-          <td style="border:1.5px solid #D9E8D6;">
-            <a href="mailto:{{ feedback_email }}?subject=Suggestion%20Huginn%20N°{{ issue_number_padded }}" style="display:inline-block;font-family:Arial,Helvetica,sans-serif;font-weight:bold;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#D9E8D6;text-decoration:none;padding:10px 24px;">✉ Contactez-nous</a>
-          </td>
-        </tr>
-      </table>
-    </td>
-  </tr>
-
-  <!-- ===== FOOTER ===== -->
-  <tr><td bgcolor="#D9E8D6" height="3" style="background-color:#D9E8D6;font-size:0;line-height:0;">&nbsp;</td></tr>
-  <tr>
-    <td bgcolor="#333F48" style="background-color:#333F48;padding:28px 32px 30px;text-align:center;">
-      {% if arquus_white_b64 %}<img src="{{ arquus_white_b64 }}" width="110" alt="ARQUUS" style="display:block;width:110px;height:auto;border:0;margin:0 auto 16px auto;">{% endif %}
-      <p style="margin:0 0 10px 0;font-family:Arial,Helvetica,sans-serif;font-weight:bold;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#D9E8D6;">Huginn — La pensée qui survole le monde</p>
-      <p style="margin:0 auto 16px auto;max-width:460px;font-family:Arial,Helvetica,sans-serif;font-weight:bold;font-size:11px;line-height:1.65;color:#FFFFFF;">Dans la mythologie nordique, Huginn est l'un des deux corbeaux d'Odin : il parcourt chaque jour les neuf mondes pour lui rapporter ce qu'il voit. Dans un contexte géopolitique où l'information terrestre devient une ressource stratégique, cet agent veille pour ARQUUS — filtre, trie, et délivre chaque semaine l'essentiel.</p>
-      <p style="margin:0;padding-top:14px;border-top:1px solid #2A3440;font-family:Arial,Helvetica,sans-serif;font-size:9px;letter-spacing:2px;text-transform:uppercase;color:#D9E8D6;">Revue Huginn · Veille interne ARQUUS · {{ feedback_email }}</p>
-
-    </td>
-  </tr>
-
-</table>
+<tr><td height="28" style="font-size:0;line-height:0;">&nbsp;</td></tr>
+<tr><td class="pad" align="center" bgcolor="#D9E8D6" style="background-color:#D9E8D6;padding:24px 28px;">
+  {% if archives %}
+  <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center"><tr><td bgcolor="#333F48" style="background-color:#333F48;"><a href="{{ archives }}" style="display:inline-block;padding:14px 28px;{{ f }}font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none;">Voir toutes les éditions →</a></td></tr></table>
+  {% endif %}
+  {% if contact %}
+  <p style="margin:18px 0 0;{{ f }}font-size:15px;line-height:1.5;color:#101417;">Des améliorations à proposer ? <a href="mailto:{{ contact }}?subject=HUGINN%20:%20id%C3%A9e%20d%27am%C3%A9lioration" style="color:#1c4f8a;font-weight:bold;text-decoration:underline;">Écrivez-nous</a></p>
+  {% endif %}
+</td></tr>
+<tr><td class="pad" align="center" style="padding:16px 28px 22px;{{ f }}font-size:13px;line-height:1.6;color:#53606a;">
+  Articles choisis, traduits et résumés par IA à partir de sources publiques : ouvrez l’original avant de vous en servir.<br>
+  ARQUUS · John Cockerill Defense
 </td></tr>
 </table>
+</td></tr></table>
+{% if donnees %}<script type="application/json" id="huginn">{{ donnees|safe }}</script>{% endif %}
+
 </body>
 </html>
