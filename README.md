@@ -1,167 +1,87 @@
 # 🐦‍⬛ HUGINN — Bot de veille technologique ARQUUS
 
-Bot OSINT automatisé qui collecte chaque semaine les actualités de défense terrestre depuis des flux RSS, les filtre via IA, et les diffuse par mail. S'exécute automatiquement chaque lundi matin — aucune action requise.
+Chaque lundi, HUGINN lit les flux RSS de la défense terrestre, choisit les articles utiles à ARQUUS (groupe John Cockerill Defense), les résume en français et les envoie par mail.
 
 ---
 
 # PARTIE 1 — Comment ça fonctionne
 
-## Vue d'ensemble
-
 ```
-GitHub Actions (cron automatique)
-    │
-    ├── 1. Collecte les articles depuis les flux RSS
-    │         ↓ articles de la semaine uniquement
-    ├── 2. Filtre via Gemini IA selon les critères ARQUUS
-    │         ↓ 2 à 10 articles retenus, traduits en français
-    ├── 3. Génère la revue en HTML
-    │         ↓
-    ├── 4. Archive l'édition sur GitHub Pages
-    │         ↓
-    └── 5. Envoie par mail à tous les destinataires
+GitHub Actions (lundi, avec un second déclenchement de secours)
+    ├── 1. rss.py       Lit les sources et note pourquoi une source ne répond pas
+    ├── 2. archiver.py  Écarte les articles déjà envoyés
+    ├── 3. llm.py       Gemini choisit : 1 phare, jusqu'à 4 « À lire », jusqu'à 5 « En bref »
+    ├── 4. rss.py       Lit le texte complet des articles retenus, cherche une photo
+    ├── 5. llm.py       Gemini rédige titres et résumés, Python vérifie les nombres
+    ├── 6. mailer.py    Envoie le mail
+    └── 7. archiver.py  Archive l'édition sur GitHub Pages
 ```
 
-## Détail de chaque étape
+**Photos.** Jamais obligatoires. Avec photo, elle s'affiche en grand (phare) ou en vignette (À lire). Sans photo, le phare montre un chiffre clé s'il y en a un, et les autres articles prennent toute la largeur.
 
-**1. Collecte RSS (`rss.py`)**
-Le bot lit en temps réel les flux RSS définis dans `config/sources.txt`. Il ne garde que les articles des 7 derniers jours. Si un article n'a pas d'image dans le flux, il tente de la récupérer sur la page de l'article via `og:image`.
-
-**2. Filtrage Gemini (`llm.py`)**
-Les articles sont envoyés à l'IA Gemini avec les critères de `config/criteria.md`. Gemini exclut les articles hors-sujet, ne retient que ceux avec image, génère un titre en français (6 mots max) et sélectionne entre 2 et 10 articles selon leur pertinence pour ARQUUS.
-
-**3. Génération (`renderer.py` + `templates/newsletter.html`)**
-Mise en forme HTML avec le design HUGINN/ARQUUS — grille 2 colonnes, photo + titre + lien pour chaque article.
-
-**4. Archivage (`archiver.py`)**
-Chaque édition est sauvegardée dans `docs/editions/`. Le numéro d'édition = nombre de fichiers dans `docs/editions/` + 1. La page d'archive est régénérée automatiquement.
-
-**5. Envoi (`mailer.py`)**
-Envoi via SMTP Gmail à tous les destinataires listés dans le secret `RECIPIENTS`. Tous reçoivent le mail simultanément.
-
-## Structure des fichiers
+**Contrôles automatiques.** L'IA renvoie des numéros d'articles : les liens viennent toujours du flux, jamais de l'IA. Un titre ou un résumé contenant un nombre absent de l'article est refusé.
 
 ```
-huginn-newsletter/
-├── .github/workflows/newsletter.yml    # Workflow et cron GitHub Actions
-├── src/
-│   ├── main.py                         # Orchestrateur principal
-│   ├── rss.py                          # Collecte RSS + extraction og:image
-│   ├── llm.py                          # Filtrage Gemini
-│   ├── renderer.py                     # Rendu HTML
-│   ├── mailer.py                       # Envoi SMTP Gmail
-│   └── archiver.py                     # Archivage GitHub Pages
-├── templates/
-│   ├── newsletter.html                 # Template de la revue
-│   └── archive_index.html              # Template page d'archive
-├── config/
-│   ├── sources.txt                     # Flux RSS suivis
-│   ├── recipients.txt                  # (vide — destinataires dans le secret)
-│   └── criteria.md                     # Critères de filtrage ARQUUS
-├── docs/
-│   ├── index.html                      # Page d'archive (auto-générée)
-│   ├── editions/                       # Éditions archivées
-│   └── assets/                         # Logos
-└── requirements.txt
+config/sources.txt         👉 Sources RSS
+config/criteria.md         👉 Ce que HUGINN garde, exclut et place en premier
+templates/newsletter.html  Modèle du mail
+templates/archive_index.html  Page d'archive
+src/main.py                Enchaînement des étapes
+src/sante.py               Diagnostic et alertes sur les sources
+data/sources_etat.json     Compteur de pannes (automatique)
+docs/                      Archives publiées (automatique)
 ```
 
 ---
 
-# PARTIE 2 — Configuration et gestion
+# PARTIE 2 — Utiliser et modifier
 
-## Secrets et variables GitHub
+## Lancer HUGINN à la main
+
+**Actions → Revue Huginn → Run workflow**, puis choisir le mode :
+
+| Mode | Effet |
+|---|---|
+| `test` | Vraie édition, envoyée à l'administrateur seul, sans archive |
+| `sources` | Tableau de l'état de chaque source, sans mail |
+| `envoi` | Édition envoyée à tout le monde et archivée |
+
+## Secrets et variables
 
 **Settings → Secrets and variables → Actions**
 
-### Secrets
+| Nom | Type | Description |
+|---|---|---|
+| `GEMINI_API_KEY` | Secret | Clé API Gemini — https://aistudio.google.com/apikey |
+| `SMTP_USER` | Secret | Adresse Gmail d'envoi |
+| `SMTP_PASSWORD` | Secret | Mot de passe d'application Gmail (16 caractères, sans espaces) |
+| `RECIPIENTS` | Secret | Destinataires séparés par des virgules |
+| `ADMIN_EMAIL` | Secret | Reçoit les tests et les alertes. Facultatif : à défaut, `SMTP_USER` |
+| `GH_PAGES_URL` | Variable | URL GitHub Pages sans slash final |
 
-| Nom | Description |
-|---|---|
-| `GEMINI_API_KEY` | Clé API Gemini — https://aistudio.google.com/apikey |
-| `SMTP_USER` | Adresse Gmail d'envoi |
-| `SMTP_PASSWORD` | Mot de passe d'application Gmail (16 caractères, sans espaces) |
-| `RECIPIENTS` | Destinataires séparés par des virgules |
+## Sources
 
-### Variables
+`config/sources.txt`, une ligne par source : `URL | Nom | langue | type`. Mettre `#` devant pour désactiver.
+Après une modification, lancer le mode `sources` et lire le tableau. Une source en panne deux éditions de suite déclenche un mail à l'administrateur.
 
-| Nom | Description |
-|---|---|
-| `GH_PAGES_URL` | URL GitHub Pages sans slash final |
-| `GH_MODE` | `rss` (valeur par défaut et recommandée) |
+## Critères
 
----
+`config/criteria.md` : l'ordre de priorité en haut du fichier décide de l'article phare.
 
-## Modifier les destinataires
+## Modèles d'IA
 
-**Settings → Secrets and variables → Actions → `RECIPIENTS` → ✏️ Update**
+Liste `MODELES` dans `src/llm.py`. Si le premier ne répond pas, le suivant prend le relais.
+Modèles arrêtés par Google : https://ai.google.dev/gemini-api/docs/deprecations
 
-```
-prenom.nom@entreprise.com,collegue1@entreprise.com,collegue2@entreprise.com
-```
+## Jour et heure
 
----
-
-## Modifier les sources RSS
-
-Ouvrir `config/sources.txt` → ✏️
-
-Une URL par ligne. Les lignes commençant par `#` sont ignorées (pratique pour désactiver temporairement une source).
-
-```
-https://army-technology.com/feed/
-https://militaryleak.com/feed/
-
-# Désactivé temporairement
-# https://breakingdefense.com/feed/
-```
-
----
-
-## Modifier les critères de filtrage
-
-Ouvrir `config/criteria.md` → ✏️
-
-Ce fichier définit ce que Gemini doit retenir ou exclure. Il contient :
-- Le contexte ARQUUS (qui on est, ce qui nous intéresse)
-- Les domaines à inclure avec les mots-clés associés
-- Les domaines à exclure absolument
-
-Plus les critères sont précis, meilleur est le filtrage.
-
----
-
-## Modifier le jour et l'heure d'envoi
-
-Ouvrir `.github/workflows/newsletter.yml` → ✏️
-
-Chercher la ligne :
-```yaml
-- cron: "0 6 * * 1"
-```
-
-Format : `"minute heure jour-du-mois mois jour-de-semaine"`
-
-| Souhait | Valeur |
-|---|---|
-| Lundi 8h Paris (été) | `"0 6 * * 1"` |
-| Lundi 8h Paris (hiver) | `"0 7 * * 1"` |
-| Vendredi 17h Paris (été) | `"0 15 * * 5"` |
-| Jeudi 10h Paris (été) | `"0 8 * * 4"` |
-
-> ⚠️ Les heures sont en **UTC**. Paris = UTC+2 en été, UTC+1 en hiver.
-> Convertisseur : https://crontab.guru
-
----
-
-## Déclencher un envoi manuel
-
-**Actions → Revue Huginn — envoi hebdomadaire → Run workflow → Run workflow**
+`.github/workflows/newsletter.yml`, lignes `cron` : `"minute heure * * jour"`, en heure UTC. GitHub peut avoir plusieurs heures de retard. Le second horaire sert de secours et ne renvoie jamais une édition déjà partie.
 
 ---
 
 ## Gérer les éditions archivées
 
-Le numéro d'édition est calculé automatiquement : nombre de fichiers dans `docs/editions/` + 1.
+Le numéro suivant est le plus grand numéro existant + 1. Les archives servent aussi de mémoire : supprimer une édition autorise HUGINN à renvoyer ses articles.
 
 ### Supprimer des éditions et réinitialiser le compteur
 
@@ -195,14 +115,13 @@ Nécessaire si l'envoi échoue avec une erreur `535`.
 
 | Problème | Solution |
 |---|---|
-| Aucun mail reçu | Vérifier dans **Actions** que le workflow s'est lancé. Si non, faire un commit sur le repo pour réactiver le cron (GitHub désactive les crons sur les repos inactifs). |
+| Aucun mail reçu | Regarder l'onglet **Actions**. En cas d'échec, l'administrateur reçoit aussi l'erreur par mail |
 | Erreur 535 SMTP | Regénérer le mot de passe d'application Gmail |
-| "Aucun destinataire" | Vérifier que `RECIPIENTS` est renseigné et présent dans le bloc `env:` du workflow |
-| Quota Gemini épuisé | Attendre la réinitialisation (~9h Paris). En mode RSS, 1 seule requête par semaine — ne pas lancer plusieurs tests dans la journée. |
-| Moins de 2 articles | Semaine creuse ou critères trop stricts — assouplir `config/criteria.md` |
-| Page d'archive cassée | Supprimer `docs/index.html` et relancer le workflow |
-| Couleurs incorrectes dans Outlook | Fichier → Options → Général → cocher "Ne jamais modifier la couleur des messages" |
-| Images non affichées | Ajouter l'adresse d'envoi aux contacts du destinataire |
+| « Aucun modèle Gemini n'a répondu » | Quota atteint (attendre le lendemain) ou modèles arrêtés (mettre à jour `MODELES`) |
+| « Pas d'édition cette semaine » | Moins de 2 articles retenus : assouplir `criteria.md` ou vérifier les sources |
+| Page d'archive cassée | Supprimer `docs/index.html` et relancer |
+| Couleurs incorrectes dans Outlook | Fichier → Options → Général → cocher « Ne jamais modifier la couleur des messages » |
+| Photos non affichées | Ajouter l'adresse d'envoi aux contacts. Le mail reste lisible sans elles |
 
 ---
 
