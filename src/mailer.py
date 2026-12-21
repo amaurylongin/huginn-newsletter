@@ -1,38 +1,45 @@
-"""Envoi SMTP — destinataires depuis le secret RECIPIENTS."""
+"""Envoi SMTP. Les logos voyagent dans le mail : ils s'affichent sans téléchargement."""
 import os
 import smtplib
 import ssl
-from email.mime.multipart import MIMEMultipart
-from email.mime.text import MIMEText
+from email.headerregistry import Address
+from email.message import EmailMessage
+from pathlib import Path
+
+ASSETS = Path(__file__).parent.parent / "docs" / "assets"
+LOGOS = {"arquus": "arquus-logo-dark.png", "huginn": "huginn-logo.png"}
 
 
-def send_newsletter(recipients, html_body, issue_number, start_date, end_date):
-    """Envoie la revue à tous les destinataires en To."""
-    smtp_user     = os.environ["SMTP_USER"]
-    smtp_password = os.environ["SMTP_PASSWORD"]
-    smtp_host     = os.environ.get("SMTP_HOST", "smtp.gmail.com")
-    smtp_port     = int(os.environ.get("SMTP_PORT", 587))
+def adresses(variable):
+    return [a.strip() for a in os.environ.get(variable, "").split(",") if a.strip()]
 
-    subject = (
-        f"Revue Huginn N°{issue_number:03d} — "
-        f"semaine du {start_date.day}/{start_date.month}"
-    )
 
-    msg = MIMEMultipart("alternative")
-    msg["From"]     = f"HUGINN · Veille ARQUUS <{smtp_user}>"
-    msg["To"]       = ", ".join(recipients)
-    msg["Subject"]  = subject
-    msg["Reply-To"] = smtp_user
+def admin():
+    """Reçoit les alertes et les envois de test. À défaut, le compte d'envoi."""
+    return adresses("ADMIN_EMAIL") or adresses("SMTP_USER")
 
-    msg.attach(MIMEText("Consultez l'édition en ligne via le lien d'archive.", "plain", "utf-8"))
-    msg.attach(MIMEText(html_body, "html", "utf-8"))
 
-    context = ssl.create_default_context()
-    with smtplib.SMTP(smtp_host, smtp_port) as server:
-        server.ehlo()
-        server.starttls(context=context)
-        server.ehlo()
-        server.login(smtp_user, smtp_password)
-        server.sendmail(smtp_user, recipients, msg.as_string())
+def preparer(destinataires, objet, texte, html=None):
+    compte = os.environ["SMTP_USER"]
+    msg = EmailMessage()
+    msg["From"] = Address("HUGINN · Veille ARQUUS", addr_spec=compte)
+    msg["To"] = ", ".join(destinataires)
+    msg["Reply-To"] = compte
+    msg["Subject"] = " ".join(objet.split())
+    msg.set_content(texte)
+    if html:
+        msg.add_alternative(html, subtype="html")
+        for cid, fichier in LOGOS.items():
+            msg.get_payload()[1].add_related((ASSETS / fichier).read_bytes(), "image", "png",
+                                             cid=f"<{cid}>", filename=fichier, disposition="inline")
+    return msg
 
-    print(f"✓ Mail envoyé à {len(recipients)} destinataire(s)")
+
+def envoyer(destinataires, objet, texte, html=None):
+    msg = preparer(destinataires, objet, texte, html)
+    with smtplib.SMTP(os.environ.get("SMTP_HOST") or "smtp.gmail.com",
+                      int(os.environ.get("SMTP_PORT") or 587), timeout=60) as serveur:
+        serveur.starttls(context=ssl.create_default_context())
+        serveur.login(os.environ["SMTP_USER"], os.environ["SMTP_PASSWORD"])
+        serveur.send_message(msg, to_addrs=destinataires)
+    print(f"  ✓ Mail envoyé à {len(destinataires)} destinataire(s)")
