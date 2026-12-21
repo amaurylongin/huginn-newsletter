@@ -12,25 +12,27 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>HUGINN n° {{ numero }}</title>
-<style>@media (max-width:520px){.pad{padding-left:16px!important;padding-right:16px!important}.vig{width:104px!important}.vig img{width:104px!important}.t1{font-size:22px!important}}</style>
+<style>@media (max-width:520px){.pad{padding-left:16px!important;padding-right:16px!important}.vig{width:104px!important}.vig img{width:104px!important}.t1{font-size:22px!important}.la{width:58px!important}.lh{width:66px!important}.nom{font-size:30px!important;letter-spacing:3px!important}.ph{max-width:88%!important}}</style>
 </head>
 <body style="margin:0;padding:0;background-color:#e9eeea;">
 <div style="display:none;max-height:0;overflow:hidden;">{{ apercu }}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#e9eeea"><tr><td align="center" style="padding:20px 8px;">
 <table role="presentation" width="640" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:640px;background-color:#ffffff;">
 
-<tr><td class="pad" bgcolor="#D9E8D6" style="background-color:#D9E8D6;padding:14px 28px;border-bottom:3px solid #333F48;">
+<tr><td class="pad" bgcolor="#D9E8D6" style="background-color:#D9E8D6;padding:26px 28px;">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
-    <td width="56" valign="middle"><img src="{{ logo_arquus }}" width="48" alt="ARQUUS" style="display:block;width:48px;height:auto;border:0;color:#333F48;"></td>
-    <td valign="middle" style="padding-left:14px;{{ f }}color:#333F48;font-size:13px;line-height:1.45;"><span style="font-size:22px;font-weight:bold;color:#333F48;">HUGINN</span><br>{{ date }} · n° {{ numero }}</td>
-    <td width="60" align="right" valign="middle"><img src="{{ logo_huginn }}" width="56" alt="HUGINN" style="display:block;width:56px;height:auto;border:0;color:#333F48;"></td>
+    <td align="left" valign="middle"><img class="la" src="{{ logo_arquus }}" width="92" alt="ARQUUS" style="display:block;width:92px;height:auto;border:0;color:#333F48;"></td>
+    <td class="nom" align="center" valign="middle" style="{{ f }}font-size:46px;line-height:1;font-weight:bold;letter-spacing:6px;color:#333F48;">HUGINN</td>
+    <td align="right" valign="middle"><img class="lh" src="{{ logo_huginn }}" width="104" alt="HUGINN" style="display:block;width:104px;height:auto;border:0;color:#333F48;"></td>
   </tr></table>
 </td></tr>
+<tr><td class="pad" align="center" bgcolor="#333F48" style="background-color:#333F48;padding:12px 28px;{{ f }}font-size:14px;line-height:1.4;font-weight:bold;color:#D9E8D6;">Veille défense terrestre &nbsp;·&nbsp; {{ date }} &nbsp;·&nbsp; n°&nbsp;{{ numero }}</td></tr>
 
+{# Photo réduite et centrée sur un bandeau : elle ne prend jamais toute la largeur #}
 {% if phare.photo %}
-<tr><td><a href="{{ phare.lien }}"><img src="{{ phare.photo }}" width="640" alt="" style="display:block;width:100%;max-width:640px;height:auto;border:0;"></a></td></tr>
+<tr><td align="center" bgcolor="#333F48" style="background-color:#333F48;padding:10px 0 24px;"><a href="{{ phare.lien }}"><img class="ph" src="{{ phare.photo }}" width="440" alt="" style="display:block;width:auto;max-width:440px;height:auto;max-height:290px;margin:0 auto;border:0;"></a></td></tr>
 {% elif phare.chiffre %}
-<tr><td class="pad" bgcolor="#333F48" style="background-color:#333F48;padding:20px 28px;">
+<tr><td class="pad" align="center" bgcolor="#333F48" style="background-color:#333F48;padding:10px 28px 24px;">
   <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
     <td valign="middle" style="{{ f }}font-size:54px;line-height:1;font-weight:bold;color:#D9E8D6;white-space:nowrap;">{{ phare.chiffre.valeur }}</td>
     <td valign="middle" style="padding-left:20px;{{ f }}font-size:16px;line-height:1.4;color:#ffffff;">{{ phare.chiffre.legende }}</td>
@@ -48,7 +50,7 @@
 
 {% if a_lire %}
 <tr><td class="pad" style="padding:24px 28px 0;">
-  <p style="margin:0;padding-bottom:7px;border-bottom:2px solid #333F48;{{ f }}font-size:16px;font-weight:bold;color:#333F48;">À lire</p>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="#D9E8D6" style="background-color:#D9E8D6;border-left:6px solid #333F48;padding:9px 14px;{{ f }}font-size:18px;font-weight:bold;color:#333F48;">À lire</td></tr></table>
   {% for a in a_lire %}
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-bottom:1px solid #d5dbd8;"><tr>
     <td valign="top" style="padding:16px 0;">
@@ -69,7 +71,7 @@
 
 {% if en_bref %}
 <tr><td class="pad" style="padding:24px 28px 0;">
-  <p style="margin:0;padding-bottom:7px;border-bottom:2px solid #333F48;{{ f }}font-size:16px;font-weight:bold;color:#333F48;">En bref</p>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="#D9E8D6" style="background-color:#D9E8D6;border-left:6px solid #333F48;padding:9px 14px;{{ f }}font-size:18px;font-weight:bold;color:#333F48;">En bref</td></tr></table>
   {% for a in en_bref %}
   <p style="margin:0;padding:11px 0;border-bottom:1px solid #d5dbd8;{{ f }}font-size:15px;line-height:1.45;"><a href="{{ a.lien }}" style="color:#1c4f8a;text-decoration:underline;">{{ a.titre }} →</a><br><span style="font-size:13px;color:#53606a;">{{ meta(a) }}</span></p>
   {% endfor %}
@@ -77,15 +79,15 @@
 {% endif %}
 
 <tr><td height="28" style="font-size:0;line-height:0;">&nbsp;</td></tr>
-<tr><td class="pad" align="center" bgcolor="#D9E8D6" style="background-color:#D9E8D6;padding:24px 28px;">
+<tr><td class="pad" align="center" bgcolor="#333F48" style="background-color:#333F48;padding:26px 28px;">
   {% if archives %}
-  <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center"><tr><td bgcolor="#333F48" style="background-color:#333F48;"><a href="{{ archives }}" style="display:inline-block;padding:14px 28px;{{ f }}font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none;">Voir toutes les éditions →</a></td></tr></table>
+  <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center"><tr><td bgcolor="#D9E8D6" style="background-color:#D9E8D6;"><a href="{{ archives }}" style="display:inline-block;padding:14px 28px;{{ f }}font-size:16px;font-weight:bold;color:#333F48;text-decoration:none;">Voir toutes les éditions →</a></td></tr></table>
   {% endif %}
   {% if contact %}
-  <p style="margin:18px 0 0;{{ f }}font-size:15px;line-height:1.5;color:#101417;">Des améliorations à proposer ? <a href="mailto:{{ contact }}?subject=HUGINN%20:%20id%C3%A9e%20d%27am%C3%A9lioration" style="color:#1c4f8a;font-weight:bold;text-decoration:underline;">Écrivez-nous</a></p>
+  <p style="margin:18px 0 0;{{ f }}font-size:15px;line-height:1.5;color:#ffffff;">Des améliorations à proposer ? <a href="mailto:{{ contact }}?subject=HUGINN%20:%20id%C3%A9e%20d%27am%C3%A9lioration" style="color:#D9E8D6;font-weight:bold;text-decoration:underline;">Écrivez-nous</a></p>
   {% endif %}
 </td></tr>
-<tr><td class="pad" align="center" style="padding:22px 28px 0;">
+<tr><td class="pad" align="center" bgcolor="#D9E8D6" style="background-color:#D9E8D6;padding:20px 28px 22px;">
   <p style="margin:0 0 6px;{{ f }}font-size:15px;font-weight:bold;color:#333F48;">Pourquoi « Huginn » ?</p>
   <p style="margin:0;{{ f }}font-size:14px;line-height:1.55;color:#333F48;">Dans la mythologie nordique, Huginn, « la pensée », est l’un des deux corbeaux d’Odin. Chaque jour, il parcourt le monde et revient lui raconter ce qu’il a vu. Notre Huginn fait pareil avec l’actualité de la défense terrestre.</p>
 </td></tr>
