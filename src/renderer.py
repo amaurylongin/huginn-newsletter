@@ -1,70 +1,50 @@
-"""Rendu HTML de la newsletter via Jinja2 — liste plate sans thèmes."""
+"""Rendu HTML du mail et des archives (Jinja2)."""
+import json
 import os
-import base64
 from pathlib import Path
+
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
-TEMPLATES_DIR = Path(__file__).parent.parent / "templates"
-ASSETS_DIR    = Path(__file__).parent.parent / "docs" / "assets"
+env = Environment(loader=FileSystemLoader(str(Path(__file__).parent.parent / "templates")),
+                  autoescape=select_autoescape(["html"]), trim_blocks=True, lstrip_blocks=True)
 
-env = Environment(
-    loader=FileSystemLoader(str(TEMPLATES_DIR)),
-    autoescape=select_autoescape(["html"]),
-)
+MOIS = ["", "janvier", "février", "mars", "avril", "mai", "juin",
+        "juillet", "août", "septembre", "octobre", "novembre", "décembre"]
 
-FRENCH_MONTHS = [
-    "", "janvier", "février", "mars", "avril", "mai", "juin",
-    "juillet", "août", "septembre", "octobre", "novembre", "décembre",
-]
 
 def format_date(d):
-    return f"{d.day} {FRENCH_MONTHS[d.month]} {d.year}"
-
-def format_date_short(d):
-    return f"{d.day} {FRENCH_MONTHS[d.month][:4]}."
-
-def _load_logo_b64(filename):
-    path = ASSETS_DIR / filename
-    if not path.exists():
-        print(f"  ⚠ Logo introuvable : {path}")
-        return ""
-    data = base64.b64encode(path.read_bytes()).decode("ascii")
-    return f"data:image/png;base64,{data}"
+    return f"{'1er' if d.day == 1 else d.day} {MOIS[d.month]} {d.year}"
 
 
-def render_newsletter(articles, synthesis, barometer_text, barometer_level,
-                      issue_number, start_date, end_date):
+def format_jour(d):
+    return f"{'1er' if d.day == 1 else d.day} {MOIS[d.month]}"
 
-    gh_pages_url      = os.environ.get("GH_PAGES_URL", "").rstrip("/")
-    feedback_email    = os.environ.get("SMTP_USER", "")
-    archive_filename  = f"{end_date.strftime('%Y-%m-%d')}-edition-{issue_number:03d}.html"
-    archive_url       = f"{gh_pages_url}/editions/{archive_filename}" if gh_pages_url else "#"
-    archive_index_url = f"{gh_pages_url}/" if gh_pages_url else "#"
 
-    huginn_b64       = _load_logo_b64("huginn-logo.png")
-    arquus_dark_b64  = _load_logo_b64("arquus-logo-dark.png")
-    arquus_white_b64 = _load_logo_b64("arquus-logo-white.png")
-
-    template = env.get_template("newsletter.html")
-    return template.render(
-        issue_number=issue_number,
-        issue_number_padded=f"{issue_number:03d}",
-        start_date_label=format_date(start_date),
-        end_date_label=format_date(end_date),
-        start_date_short=format_date_short(start_date),
-        end_date_short=format_date_short(end_date),
-        articles=articles,          # liste plate, plus de themed_sections
-        total_articles=len(articles),
-        gh_pages_url=gh_pages_url,
-        feedback_email=feedback_email,
-        archive_url=archive_url,
-        archive_index_url=archive_index_url,
-        huginn_b64=huginn_b64,
-        arquus_dark_b64=arquus_dark_b64,
-        arquus_white_b64=arquus_white_b64,
+def render_newsletter(articles, numero, date, pour_archive=False):
+    """Le mail et l'archive partagent le même modèle ; seule l'adresse des logos change."""
+    pages = os.environ.get("GH_PAGES_URL", "").rstrip("/")
+    donnees = [{"titre": a["titre"], "lien": a["lien"], "niveau": a["niveau"]} for a in articles]
+    return env.get_template("newsletter.html").render(
+        phare=articles[0],
+        a_lire=[a for a in articles if a["niveau"] == "a_lire"],
+        en_bref=[a for a in articles if a["niveau"] == "en_bref"],
+        apercu=" · ".join(a["titre"] for a in articles[1:4]),
+        numero=f"{numero:03d}", date=format_date(date), jour=format_jour,
+        logo_arquus="../assets/arquus-logo-dark.png" if pour_archive else "cid:arquus",
+        logo_huginn="../assets/huginn-logo.png" if pour_archive else "cid:huginn",
+        archives=f"{pages}/" if pages else "",
+        contact=os.environ.get("SMTP_USER", ""),
+        donnees=json.dumps(donnees, ensure_ascii=False).replace("<", "\\u003c") if pour_archive else "",
     )
 
 
+def render_texte(articles, numero, date):
+    """Version texte brut, pour les messageries sans HTML."""
+    lignes = [f"HUGINN n° {numero:03d}, {format_date(date)}", ""]
+    for a in articles:
+        lignes += [a["titre"]] + ([a["resume"]] if a["resume"] else []) + [f"{a['source']} : {a['lien']}", ""]
+    return "\n".join(lignes)
+
+
 def render_archive_index(editions, gh_pages_url=""):
-    template = env.get_template("archive_index.html")
-    return template.render(editions=editions, gh_pages_url=gh_pages_url.rstrip("/"))
+    return env.get_template("archive_index.html").render(editions=editions, gh_pages_url=gh_pages_url.rstrip("/"))
