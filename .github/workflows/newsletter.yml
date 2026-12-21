@@ -1,65 +1,64 @@
 name: Revue Huginn — envoi hebdomadaire
 
 on:
-  # ============================================================
-  # PLANIFICATION : tous les lundis à 08h00 heure de Paris
-  # ============================================================
-  # Le cron est en UTC. 08h00 Paris = 06h00 UTC en été (heure d'été),
-  #                    08h00 Paris = 07h00 UTC en hiver.
-  # Par défaut on met 07h00 UTC (compromis) — ajustez la valeur ci-dessous
-  # pour modifier le jour / l'heure.
-  #
-  # FORMAT CRON : "minute heure jour-du-mois mois jour-de-semaine"
-  # Exemples :
-  #   "0 7 * * 1"   → lundi 07h00 UTC (08h00 hiver / 09h00 été à Paris)
-  #   "0 6 * * 1"   → lundi 06h00 UTC (07h00 hiver / 08h00 été à Paris)
-  #   "30 17 * * 5" → vendredi 17h30 UTC
-  #
-  # Convertisseur : https://crontab.guru
-  # ============================================================
+  # Le lundi, en heure UTC (Paris = UTC+1 en hiver, UTC+2 en été).
+  # GitHub peut retarder ou sauter un déclenchement : le second sert de secours
+  # et ne fait rien si l'édition de la semaine est déjà partie.
   schedule:
-    - cron: "0 6 * * 1"
+    - cron: "17 5 * * 1"
+    - cron: "43 10 * * 1"
 
-  # Permet aussi un déclenchement manuel depuis l'onglet "Actions"
+  # Bouton « Run workflow » dans l'onglet Actions
   workflow_dispatch:
+    inputs:
+      mode:
+        description: "test = à moi seul · sources = vérifier les flux · envoi = à tout le monde"
+        type: choice
+        options: [test, sources, envoi]
+        default: test
+
+concurrency:
+  group: huginn          # jamais deux exécutions en même temps
+  cancel-in-progress: false
 
 jobs:
   run-huginn:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     permissions:
-      contents: write   # autorisation de commit l'archive
+      contents: write    # pour enregistrer l'archive
 
     steps:
-      - name: Checkout du repo
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}   # toujours la dernière version
 
-      - name: Installation Python
-        uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: "pip"
 
-      - name: Installation des dépendances
-        run: pip install -r requirements.txt
+      - run: pip install -r requirements.txt
 
       - name: Exécution de HUGINN
         env:
+          HUGINN_MODE: ${{ inputs.mode || 'envoi' }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           SMTP_USER: ${{ secrets.SMTP_USER }}
           SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
           RECIPIENTS: ${{ secrets.RECIPIENTS }}
+          ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
           GH_PAGES_URL: ${{ vars.GH_PAGES_URL }}
-          GH_MODE: ${{ vars.GH_MODE }}
         run: python src/main.py
 
-      - name: Commit de l'archive sur le repo
+      - name: Enregistrement de l'archive
+        if: ${{ (inputs.mode || 'envoi') == 'envoi' }}
         run: |
           git config user.name "Huginn Bot"
           git config user.email "huginn-bot@users.noreply.github.com"
           git add docs/
-          if git diff --staged --quiet; then
-            echo "Aucun changement à committer."
-          else
-            git commit -m "📰 Nouvelle édition Huginn"
-            git push
-          fi
+          if [ -d data ]; then git add data/; fi
+          git diff --staged --quiet && { echo "Rien à enregistrer."; exit 0; }
+          git commit -m "📰 Nouvelle édition Huginn"
+          git pull --rebase
+          git push
