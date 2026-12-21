@@ -1,57 +1,66 @@
-"""Archivage des éditions dans docs/ (GitHub Pages)."""
+"""Archives des éditions dans docs/ (GitHub Pages). Servent aussi de mémoire anti-doublon."""
+import html as htmllib
+import json
 import os
 import re
-from pathlib import Path
 from datetime import datetime
+from pathlib import Path
 
 from renderer import render_archive_index, format_date
+from rss import normaliser_lien
+
+RACINE = Path(__file__).parent.parent
+EDITIONS = RACINE / "docs" / "editions"
+INDEX = RACINE / "docs" / "index.html"
+NOM = re.compile(r"(\d{4}-\d{2}-\d{2})-edition-(\d+)\.html")
 
 
-PROJECT_ROOT = Path(__file__).parent.parent
-EDITIONS_DIR = PROJECT_ROOT / "docs" / "editions"
-INDEX_FILE = PROJECT_ROOT / "docs" / "index.html"
+def _editions():
+    """[(date, numéro, fichier)], de la plus ancienne à la plus récente."""
+    trouvees = []
+    for f in EDITIONS.glob("*.html") if EDITIONS.exists() else []:
+        m = NOM.fullmatch(f.name)
+        if m:
+            trouvees.append((datetime.strptime(m[1], "%Y-%m-%d").date(), int(m[2]), f))
+    return sorted(trouvees, key=lambda e: (e[0], e[1]))
 
 
-def save_to_archive(html, date, issue_number):
-    """Sauvegarde le HTML de l'édition dans docs/editions/."""
-    EDITIONS_DIR.mkdir(parents=True, exist_ok=True)
-    filename = f"{date.strftime('%Y-%m-%d')}-edition-{issue_number:03d}.html"
-    filepath = EDITIONS_DIR / filename
-    filepath.write_text(html, encoding="utf-8")
-    print(f"  ✓ Édition archivée : docs/editions/{filename}")
-    return filepath
+def numero_suivant():
+    return max((n for _, n, _ in _editions()), default=0) + 1
 
 
-def update_archive_index():
-    """Reconstruit la page d'index des archives."""
-    if not EDITIONS_DIR.exists():
-        return
-
-    editions = []
-    for f in sorted(EDITIONS_DIR.glob("*.html"), reverse=True):
-        m = re.match(r"(\d{4}-\d{2}-\d{2})-edition-(\d+)\.html", f.name)
-        if not m:
-            continue
-        date_str, num = m.groups()
-        date = datetime.strptime(date_str, "%Y-%m-%d")
-        editions.append({
-            "filename": f.name,
-            "date_label": format_date(date),
-            "number": int(num),
-            "number_padded": f"{int(num):03d}",
-            "url": f"editions/{f.name}",
-        })
-
-    gh_pages_url = os.environ.get("GH_PAGES_URL", "").rstrip("/")
-    html = render_archive_index(editions, gh_pages_url)
-    INDEX_FILE.parent.mkdir(parents=True, exist_ok=True)
-    INDEX_FILE.write_text(html, encoding="utf-8")
-    print(f"  ✓ Index d'archive mis à jour ({len(editions)} édition(s))")
+def derniere_date():
+    e = _editions()
+    return e[-1][0] if e else None
 
 
-def get_next_issue_number():
-    """Calcule le numéro de la prochaine édition (nombre d'éditions + 1)."""
-    if not EDITIONS_DIR.exists():
-        return 1
-    existing = list(EDITIONS_DIR.glob("*-edition-*.html"))
-    return len(existing) + 1
+def liens_deja_envoyes():
+    liens = set()
+    for _, _, f in _editions():
+        for url in re.findall(r'href="(https?://[^"]+)"', f.read_text(encoding="utf-8")):
+            liens.add(normaliser_lien(htmllib.unescape(url)))
+    return liens
+
+
+def titres_recents(nb_editions=4):
+    """Titres des dernières éditions, ancien et nouveau modèle de mail."""
+    titres = []
+    for _, _, f in _editions()[-nb_editions:]:
+        page = f.read_text(encoding="utf-8")
+        m = re.search(r'<script type="application/json" id="huginn">(.*?)</script>', page, re.S)
+        if m:
+            titres += [a["titre"] for a in json.loads(m[1])]
+        else:
+            titres += [htmllib.unescape(t) for t in
+                       re.findall(r'font-size:16px;line-height:1\.3;color:#000000;">(.*?)</p>', page)]
+    return titres
+
+
+def archiver(page, date, numero):
+    EDITIONS.mkdir(parents=True, exist_ok=True)
+    fichier = EDITIONS / f"{date:%Y-%m-%d}-edition-{numero:03d}.html"
+    fichier.write_text(page, encoding="utf-8")
+    editions = [{"filename": f.name, "date_label": format_date(d), "number": n,
+                 "number_padded": f"{n:03d}", "url": f"editions/{f.name}"} for d, n, f in reversed(_editions())]
+    INDEX.write_text(render_archive_index(editions, os.environ.get("GH_PAGES_URL", "")), encoding="utf-8")
+    print(f"  ✓ {fichier.name} archivée ({len(editions)} éditions)")
