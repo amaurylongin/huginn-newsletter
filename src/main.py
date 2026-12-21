@@ -1,106 +1,105 @@
-"""HUGINN — point d'entrée principal."""
-import sys
+"""HUGINN, point d'entrée.
+
+Modes (variable HUGINN_MODE) :
+  envoi   → édition complète : mail à tous les destinataires et archive
+  test    → même édition, envoyée à l'administrateur seul, sans archive
+  sources → diagnostic des flux RSS, sans mail ni appel à Gemini
+"""
 import os
-from pathlib import Path
+import sys
+import traceback
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from zoneinfo import ZoneInfo
 
-from renderer import render_newsletter
-from mailer import send_newsletter
-from archiver import save_to_archive, update_archive_index, get_next_issue_number
+import archiver
+import llm
+import mailer
+import rss
+import sante
+from renderer import render_newsletter, render_texte
 
-PROJECT_ROOT = Path(__file__).parent.parent
+CONFIG = Path(__file__).parent.parent / "config"
+MINIMUM = 2
 
 
-def _load_lines(filepath):
-    return [l.strip() for l in filepath.read_text(encoding="utf-8").splitlines()
-            if l.strip() and not l.strip().startswith("#")]
+def main(mode):
+    maintenant = datetime.now(timezone.utc)
+    aujourdhui = maintenant.astimezone(ZoneInfo("Europe/Paris")).date()
+    derniere = archiver.derniere_date()
 
+    # Deux déclenchements sont programmés, le second en secours : un seul mail par semaine.
+    if (mode == "envoi" and os.environ.get("GITHUB_EVENT_NAME") == "schedule"
+            and derniere and derniere.isocalendar()[:2] == aujourdhui.isocalendar()[:2]):
+        print(f"Édition déjà envoyée cette semaine ({derniere}). Rien à faire.")
+        return
 
-def main():
-    print("=" * 60)
-    print("HUGINN — Génération de la revue hebdomadaire")
-    print("=" * 60)
+    destinataires = mailer.adresses("RECIPIENTS")
+    if mode == "envoi" and not destinataires:
+        raise RuntimeError("Secret RECIPIENTS vide.")
 
-    criteria       = (PROJECT_ROOT / "config" / "criteria.md").read_text(encoding="utf-8")
-    recipients_env = os.environ.get("RECIPIENTS", "")
-    recipients     = [r.strip() for r in recipients_env.split(",") if r.strip()]
-    mode           = os.environ.get("GH_MODE", "rss").strip().lower()
+    # Fenêtre : depuis la dernière édition, pour rattraper une semaine manquée (7 à 21 jours).
+    jours = min(max((aujourdhui - derniere).days + 1 if derniere else 7, 7), 21)
+    print(f"▸ Mode {mode}, articles des {jours} derniers jours\n\n▸ Sources")
+    articles, bilan = rss.collecter(rss.lire_sources(CONFIG / "sources.txt"),
+                                    maintenant - timedelta(days=jours), maintenant)
+    sante.afficher(bilan)
+    if mode == "sources":
+        return
 
-    print(f"\n▸ Mode : {mode.upper()}")
-    print(f"▸ {len(recipients)} destinataire(s)")
+    alertes = sante.suivre(bilan) if mode == "envoi" else []
+    deja, uniques = archiver.liens_deja_envoyes(), {}
+    for a in articles:
+        cle = rss.normaliser_lien(a["lien"])
+        if cle not in deja:
+            uniques.setdefault(cle, a)
+    articles = list(uniques.values())
+    print(f"\n▸ {len(articles)} article(s) nouveau(x)\n\n▸ Sélection")
 
-    if not recipients:
-        print("❌ Aucun destinataire. Arrêt.")
-        sys.exit(1)
+    choix = llm.choisir(articles, (CONFIG / "criteria.md").read_text(encoding="utf-8"),
+                        archiver.titres_recents()) if len(articles) >= MINIMUM else []
+    if len(choix) < MINIMUM:
+        print("Pas assez d'articles : pas d'édition.")
+        if mode == "envoi":
+            mailer.envoyer(mailer.admin(), "HUGINN : pas d'édition cette semaine",
+                           f"{len(articles)} article(s) nouveau(x), {len(choix)} retenu(s).\n\n" + "\n".join(alertes))
+        return
 
-    end_date   = datetime.now(timezone.utc)
-    start_date = end_date - timedelta(days=7)
-    print(f"▸ Fenêtre : {start_date.date()} → {end_date.date()}")
+    print(f"  {len(choix)} retenu(s)\n\n▸ Textes et photos")
+    for a in choix:
+        rss.completer(a, avec_photo=a["niveau"] != "en_bref")
 
-    articles = []
+    print("\n▸ Rédaction")
+    llm.rediger(choix)
+    for a in choix:
+        print(f"  [{a['niveau']:<7}] {'photo' if a['photo'] else '  –  '} {a['source']} : {a['titre']}")
 
-    # ── MODE RSS ──────────────────────────────────────────────
-    if mode == "rss":
-        from rss import fetch_articles
-        from llm import analyze_articles
+    numero = archiver.numero_suivant()
+    html = render_newsletter(choix, numero, aujourdhui)
+    texte = render_texte(choix, numero, aujourdhui)
+    objet = f"HUGINN · {choix[0]['titre']}"
 
-        sources = _load_lines(PROJECT_ROOT / "config" / "sources.txt")
-        print(f"▸ {len(sources)} source(s) RSS")
-        print("\n▸ Collecte des flux RSS...")
-        raw_articles = fetch_articles(sources, start_date, end_date)
-        print(f"\n▸ {len(raw_articles)} article(s) brut(s) récupéré(s)")
-
-        if not raw_articles:
-            print("❌ Aucun article. Arrêt.")
-            sys.exit(0)
-
-        print("\n▸ Analyse et filtrage via Gemini...")
-        result   = analyze_articles(raw_articles, criteria)
-        articles = result.get("articles", [])
-
-    # ── MODE SEARCH ───────────────────────────────────────────
-    elif mode == "search":
-        from searcher import search_articles
-
-        print("\n▸ Recherche autonome via Gemini + Google Search...")
-        articles = search_articles(criteria, start_date, end_date)
-
-    else:
-        print(f"❌ Mode inconnu : '{mode}'.")
-        sys.exit(1)
-
-    # ── SUITE COMMUNE ─────────────────────────────────────────
-    print(f"\n▸ {len(articles)} article(s) retenu(s)")
-
-    if len(articles) < 2:
-        print("ℹ Moins de 2 articles. Revue non envoyée.")
-        sys.exit(0)
-
-    issue_number = get_next_issue_number()
-    print(f"▸ Édition N°{issue_number:03d}")
-
-    print("\n▸ Rendu...")
-    html = render_newsletter(
-        articles=articles,
-        synthesis="",
-        barometer_text="",
-        barometer_level=3,
-        issue_number=issue_number,
-        start_date=start_date,
-        end_date=end_date,
-    )
-
-    print("\n▸ Archivage...")
-    save_to_archive(html, end_date, issue_number)
-    update_archive_index()
-
-    print(f"\n▸ Envoi à {len(recipients)} destinataire(s)...")
-    send_newsletter(recipients, html, issue_number, start_date, end_date)
-
-    print("\n" + "=" * 60)
-    print(f"✓ HUGINN N°{issue_number:03d} diffusée ({mode.upper()} mode).")
-    print("=" * 60)
+    print("\n▸ Envoi")
+    if mode == "test":
+        mailer.envoyer(mailer.admin(), f"[TEST] {objet}", texte, html)
+        return
+    mailer.envoyer(destinataires, objet, texte, html)
+    archiver.archiver(render_newsletter(choix, numero, aujourdhui, pour_archive=True), aujourdhui, numero)
+    if alertes:
+        mailer.envoyer(mailer.admin(), f"HUGINN : {len(alertes)} source(s) en panne", "\n".join(alertes))
 
 
 if __name__ == "__main__":
-    main()
+    mode = (os.environ.get("HUGINN_MODE") or "envoi").strip().lower()
+    if mode not in ("envoi", "test", "sources"):
+        sys.exit(f"Mode inconnu : {mode}")
+    try:
+        main(mode)
+    except Exception:
+        traceback.print_exc()
+        if mode == "envoi":
+            try:
+                mailer.envoyer(mailer.admin(), "HUGINN : l'édition a échoué", traceback.format_exc())
+            except Exception as e:
+                print(f"Alerte impossible à envoyer : {e}")
+        sys.exit(1)
