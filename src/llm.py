@@ -8,7 +8,8 @@ import time
 # Si Google en arrête un, le suivant prend le relais ; modifier la liste ici.
 # https://ai.google.dev/gemini-api/docs/deprecations
 MODELES = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
-ATTENTES = [15, 45, 90]
+PAUSES = [0, 20, 60, 120]   # secondes avant chaque tour complet des modèles
+DELAI_MAX = 120             # secondes accordées à une réponse
 
 MAX_A_LIRE = 4
 MAX_EN_BREF = 5
@@ -62,10 +63,15 @@ def _appeler(consigne, contenu):
     cle = os.environ.get("GEMINI_API_KEY")
     if not cle:
         raise RuntimeError("GEMINI_API_KEY manquant.")
-    client = genai.Client(api_key=cle)
-    derniere = None
-    for modele in MODELES:
-        for essai in range(len(ATTENTES) + 1):
+    client = genai.Client(api_key=cle, http_options={"timeout": DELAI_MAX * 1000})
+    derniere, modeles = None, list(MODELES)
+    # On passe tout de suite au modèle suivant ; on ne patiente que si tous ont échoué.
+    for pause in PAUSES:
+        if pause and modeles:
+            print(f"  … nouvel essai dans {pause} s", flush=True)
+            time.sleep(pause)
+        for modele in list(modeles):
+            debut = time.time()
             try:
                 rep = client.models.generate_content(
                     model=modele, contents=contenu,
@@ -73,18 +79,16 @@ def _appeler(consigne, contenu):
                         system_instruction=consigne, response_mime_type="application/json",
                         temperature=0.2, max_output_tokens=16384))
                 donnees = _json(rep.text)
-                print(f"  ✓ Réponse de {modele}")
+                print(f"  ✓ Réponse de {modele} en {time.time() - debut:.0f} s", flush=True)
                 return donnees
-            except (ValueError, TypeError) as e:       # réponse vide ou JSON cassé
-                derniere = e
-                print(f"  ⚠ {modele} : réponse illisible")
             except errors.APIError as e:
                 derniere = e
-                print(f"  ⚠ {modele} : erreur {e.code}")
+                print(f"  ⚠ {modele} : erreur {e.code}, {str(e)[:160]}", flush=True)
                 if e.code not in (429, 500, 502, 503, 504):
-                    break                               # modèle arrêté ou refusé : modèle suivant
-            if essai < len(ATTENTES):
-                time.sleep(ATTENTES[essai])
+                    modeles.remove(modele)              # modèle arrêté ou refusé : inutile d'insister
+            except Exception as e:                      # délai dépassé, réponse vide ou JSON cassé
+                derniere = e
+                print(f"  ⚠ {modele} : {type(e).__name__} après {time.time() - debut:.0f} s", flush=True)
     raise RuntimeError(f"Aucun modèle Gemini n'a répondu. Dernière erreur : {derniere}")
 
 
