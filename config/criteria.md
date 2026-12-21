@@ -1,7 +1,23 @@
 # CRITÈRES DE FILTRAGE HUGINN — ARQUUS OSINT
 
 ## QUI SOMMES-NOUS ?
-ARQUUS est un constructeur français de véhicules militaires terrestres (Griffon, Serval, Jaguar, VBCI, VAB, etc.), filiale de Volvo Group Defense. Notre activité couvre la conception, la fabrication, la maintenance et la modernisation de véhicules blindés et logistiques pour les armées. **Tout article retenu doit avoir un lien direct avec notre métier ou notre environnement concurrentiel et opérationnel.**
+ARQUUS est un constructeur français de véhicules militaires terrestres. **ARQUUS appartient au groupe John Cockerill (branche John Cockerill Defense, Belgique) depuis juillet 2024, et n'est plus une filiale de Volvo.** John Cockerill Defense conçoit notamment des tourelles de moyen et gros calibre pour blindés.
+
+- ARQUUS produit le Griffon et le Jaguar en groupement avec KNDS France et Thales (programme SCORPION).
+- ARQUUS fabrique les tourelleaux téléopérés du Griffon, du Jaguar et du Serval.
+- ARQUUS a mené avec KNDS France l'étude d'avant-projet du VBAE, futur successeur du VBL.
+
+**Tout article retenu doit avoir un lien direct avec notre métier ou notre environnement concurrentiel et opérationnel.**
+
+---
+
+## 🥇 ORDRE DE PRIORITÉ
+
+1. ARQUUS, John Cockerill Defense, et les programmes auxquels ils participent (Griffon, Jaguar, Serval, VBAE, VBL, VAB, SCORPION, CaMo, LATACC)
+2. Armée de Terre, DGA, budget et commandes françaises de véhicules terrestres
+3. Concurrents et partenaires européens (KNDS, Rheinmetall, Patria, Iveco Defence Vehicles, GDELS, Milrem...)
+4. Véhicule augmenté : capteurs et fusion, IHM avancée, aide à la conduite et autonomie, IA embarquée, coopération avec drones et robots, vétronique
+5. Le reste du terrestre dans le monde
 
 ---
 
@@ -52,7 +68,7 @@ Obus antichar, APFSDS, HEAT, thermobarique, cluster.
 
 ### Industrie et marchés défense terrestre
 Commandes, livraisons, contrats véhicules militaires, appels d'offres blindés.
-Concurrents et partenaires : **KNDS, Rheinmetall, Hanwha, Oshkosh, BAE Systems Land, Leonardo DRS, Nexter, Arquus, Renault Trucks Defense, Textron, GDLS, Elbit, Rafael, IMI, Milrem, Arquus.**
+Concurrents et partenaires : **KNDS (ex-Nexter et KMW), Rheinmetall, Patria, Iveco Defence Vehicles, GDELS, Texelis, Soframe, Hanwha, Oshkosh, BAE Systems, Leonardo, Textron, GDLS, Elbit, Rafael, Milrem.**
 
 ---
 
