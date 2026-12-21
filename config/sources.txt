@@ -1,30 +1,38 @@
-# Sources RSS HUGINN
-# Une URL par ligne. Les lignes vides et celles commençant par # sont ignorées.
-# Pour ajouter/retirer une source : éditez ce fichier et committez.
-# Sources RSS HUGINN — mises à jour avril 2026
-# Une URL par ligne. Lignes vides et # ignorées.
+# ============================================================
+# SOURCES HUGINN (revues en décembre 2026)
+# ============================================================
+# Une source par ligne :   URL du flux | Nom affiché | langue | type
+#   type = officiel     → communication d'une entreprise ou d'un État
+#          presse       → média avec rédaction, à privilégier
+#          communiques  → site qui republie surtout des communiqués
+#          engage       → média partie prenante d'un conflit (ses chiffres sont attribués, jamais affirmés)
+# Mettre un # devant une ligne pour désactiver la source.
+# Diagnostic : Actions → Revue Huginn → Run workflow → « sources »
 
-# === DÉFENSE GÉNÉRALE ===
-https://breakingdefense.com/feed/
-https://www.defensenews.com/arc/outboundfeeds/rss/
-https://militaryleak.com/feed/
-https://quwa.org/feed/
+# === FRANCE ===
+https://www.opex360.com/feed/ | Opex360 | fr | presse
+https://www.forcesoperations.com/feed/ | Forces Operations Blog | fr | presse
+https://blablachars.blogspot.com/feeds/posts/default?alt=rss | Blablachars | fr | presse
+https://opexnews.fr/feed/ | OpexNews | fr | presse
+https://www.arquus-defense.com/fr/rss.xml | Arquus | fr | officiel
 
-# === CONFLIT UKRAINIEN ===
-https://kyivindependent.com/tag/war/feed/
-https://euromaidanpress.com/feed/
+# === EUROPE ===
+https://euro-sd.com/feed/ | European Security & Defence | en | presse
+https://defence-industry.eu/feed/ | Defence Industry Europe | en | presse
+https://www.joint-forces.com/feed | Joint Forces News | en | communiques
 
-# === TECHNOLOGIE & ARMEMENTS ===
-https://army-technology.com/feed/
-https://mwi.westpoint.edu/feed/
-https://www.armyrecognition.com/feed/rss.xml
+# === INTERNATIONAL ===
+https://www.defensenews.com/arc/outboundfeeds/rss/ | Defense News | en | presse
+https://breakingdefense.com/feed/ | Breaking Defense | en | presse
+https://army-technology.com/feed/ | Army Technology | en | presse
+https://mwi.westpoint.edu/feed/ | Modern War Institute | en | presse
+https://militaryleak.com/feed/ | MilitaryLeak | en | communiques
+https://quwa.org/feed/ | Quwa | en | presse
+https://euromaidanpress.com/feed/ | Euromaidan Press | en | engage
 
-# === MOYEN-ORIENT / CONFLITS ===
-https://www.jpost.com/Israel-News/feed
-
-# === INDUSTRIE ===
-https://www.defenseindustrydaily.com/feed/
-https://www.shephard.co.uk/news/land-warfare/rss/
-
-
-https://opexnews.fr/
+# === RETIRÉES EN DÉCEMBRE 2026 (aucun article en 35 éditions) ===
+# armyrecognition.com        → flux en erreur, l'autre adresse du site est une page web
+# shephard.co.uk             → site déplacé vers shephardmedia.com, flux refusé
+# kyivindependent.com        → flux refusé ou supprimé
+# jpost.com                  → flux refusé ou supprimé
+# defenseindustrydaily.com   → site injoignable
