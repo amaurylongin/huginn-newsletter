@@ -48,6 +48,7 @@ jobs:
           SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
           RECIPIENTS: ${{ secrets.RECIPIENTS }}
           ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
+          HUGINN_CRITERES: ${{ secrets.HUGINN_CRITERES }}
           GH_PAGES_URL: ${{ vars.GH_PAGES_URL }}
         run: python src/main.py
 
