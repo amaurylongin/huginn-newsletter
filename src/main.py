@@ -23,6 +23,16 @@ CONFIG = Path(__file__).parent.parent / "config"
 MINIMUM = 2
 
 
+def criteres():
+    """Les critères sont dans le secret HUGINN_CRITERES : ils ne doivent jamais être dans le dépôt public."""
+    texte = os.environ.get("HUGINN_CRITERES", "").strip()
+    if not texte:
+        raise RuntimeError("Secret HUGINN_CRITERES vide ou absent : ajouter les critères dans "
+                           "Settings → Secrets and variables → Actions.")
+    print("  Critères : secret HUGINN_CRITERES", flush=True)
+    return texte
+
+
 def main(mode):
     maintenant = datetime.now(timezone.utc)
     aujourdhui = maintenant.astimezone(ZoneInfo("Europe/Paris")).date()
@@ -56,7 +66,7 @@ def main(mode):
     articles = list(uniques.values())
     print(f"\n▸ {len(articles)} article(s) nouveau(x)\n\n▸ Sélection")
 
-    choix = llm.choisir(articles, (CONFIG / "criteria.md").read_text(encoding="utf-8"),
+    choix = llm.choisir(articles, criteres(),
                         archiver.titres_recents()) if len(articles) >= MINIMUM else []
     if len(choix) < MINIMUM:
         print("Pas assez d'articles : pas d'édition.")
