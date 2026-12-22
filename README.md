@@ -23,7 +23,6 @@ GitHub Actions (lundi, avec un second déclenchement de secours)
 
 ```
 config/sources.txt         👉 Sources RSS
-config/criteria.md         👉 Ce que HUGINN garde, exclut et place en premier
 templates/newsletter.html  Modèle du mail
 templates/archive_index.html  Page d'archive
 src/main.py                Enchaînement des étapes
@@ -56,6 +55,7 @@ docs/                      Archives publiées (automatique)
 | `SMTP_USER` | Secret | Adresse Gmail d'envoi |
 | `SMTP_PASSWORD` | Secret | Mot de passe d'application Gmail (16 caractères, sans espaces) |
 | `RECIPIENTS` | Secret | Destinataires séparés par des virgules |
+| `HUGINN_CRITERES` | Secret | Critères de sélection : ce que HUGINN garde, exclut et place en premier |
 | `ADMIN_EMAIL` | Secret | Reçoit les tests et les alertes. Facultatif : à défaut, `SMTP_USER` |
 | `GH_PAGES_URL` | Variable | URL GitHub Pages sans slash final |
 
@@ -66,7 +66,9 @@ Après une modification, lancer le mode `sources` et lire le tableau. Une source
 
 ## Critères
 
-`config/criteria.md` : l'ordre de priorité en haut du fichier décide de l'article phare.
+Les critères sont dans le secret `HUGINN_CRITERES`, pour ne pas être lisibles dans le dépôt public. L'ordre de priorité, en haut du texte, décide de l'article phare.
+
+GitHub n'affiche jamais un secret enregistré. **Garder une copie du texte hors du dépôt** (sur son ordinateur ou SharePoint), la modifier, puis recoller le texte entier dans le secret.
 
 ## Modèles d'IA
 
@@ -118,7 +120,7 @@ Nécessaire si l'envoi échoue avec une erreur `535`.
 | Aucun mail reçu | Regarder l'onglet **Actions**. En cas d'échec, l'administrateur reçoit aussi l'erreur par mail |
 | Erreur 535 SMTP | Regénérer le mot de passe d'application Gmail |
 | « Aucun modèle Gemini n'a répondu » | Quota atteint (attendre le lendemain) ou modèles arrêtés (mettre à jour `MODELES`) |
-| « Pas d'édition cette semaine » | Moins de 2 articles retenus : assouplir `criteria.md` ou vérifier les sources |
+| « Pas d'édition cette semaine » | Moins de 2 articles retenus : assouplir le secret `HUGINN_CRITERES` ou vérifier les sources |
 | Page d'archive cassée | Supprimer `docs/index.html` et relancer |
 | Couleurs incorrectes dans Outlook | Fichier → Options → Général → cocher « Ne jamais modifier la couleur des messages » |
 | Photos non affichées | Ajouter l'adresse d'envoi aux contacts. Le mail reste lisible sans elles |
