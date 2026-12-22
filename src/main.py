@@ -95,8 +95,10 @@ if __name__ == "__main__":
         sys.exit(f"Mode inconnu : {mode}")
     try:
         main(mode)
-    except Exception:
+    except Exception as erreur:
         traceback.print_exc()
+        # Affiche la cause en clair sur la page du run, dans « Annotations »
+        print("::error title=HUGINN a échoué::" + " ".join(str(erreur).split())[:900], flush=True)
         if mode == "envoi":
             try:
                 mailer.envoyer(mailer.admin(), "HUGINN : l'édition a échoué", traceback.format_exc())
