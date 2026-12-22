@@ -4,13 +4,17 @@ import os
 import re
 import time
 
-# Essayés dans l'ordre. Offre gratuite vérifiée en décembre 2026 pour les deux premiers.
-# Si Google en arrête un, le suivant prend le relais ; modifier la liste ici.
+# Essayés dans l'ordre. Les « flash » écrivent mieux mais leur quota gratuit est petit
+# (une vingtaine de demandes par jour) ; les « flash-lite » en acceptent des centaines.
+# Si Google arrête un modèle, le suivant prend le relais ; modifier la liste ici.
 # https://ai.google.dev/gemini-api/docs/deprecations
-MODELES = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
-PAUSES = [0, 20, 60, 120]   # secondes avant chaque tour complet des modèles
-DELAI_MAX = 120             # secondes accordées à une réponse
+MODELES = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-3.1-flash-lite"]
+DELAI_MAX = 120                                 # secondes accordées à une réponse
+PAUSES_TEST = [0, 20, 60, 120]                  # secondes avant chaque tour complet des modèles
+PAUSES_ENVOI = [0, 30, 120, 300, 600]           # le lundi, on patiente plus longtemps
+DUREE_MAX = 18 * 60                             # par appel, pour rester sous la limite de GitHub
 
+MAX_LUS_PAR_SOURCE = 25                         # articles récents soumis à l'IA, par source
 MAX_A_LIRE = 4
 MAX_EN_BREF = 5
 MAX_PAR_SOURCE = 3
@@ -64,10 +68,13 @@ def _appeler(consigne, contenu):
     if not cle:
         raise RuntimeError("GEMINI_API_KEY manquant.")
     client = genai.Client(api_key=cle, http_options={"timeout": DELAI_MAX * 1000})
-    derniere, modeles = None, list(MODELES)
+    modeles, echecs, depart = list(MODELES), {}, time.time()
+    pauses = PAUSES_ENVOI if (os.environ.get("HUGINN_MODE") or "envoi") == "envoi" else PAUSES_TEST
     # On passe tout de suite au modèle suivant ; on ne patiente que si tous ont échoué.
-    for pause in PAUSES:
-        if pause and modeles:
+    for pause in pauses:
+        if not modeles or time.time() - depart + pause > DUREE_MAX:
+            break
+        if pause:
             print(f"  … nouvel essai dans {pause} s", flush=True)
             time.sleep(pause)
         for modele in list(modeles):
@@ -82,14 +89,19 @@ def _appeler(consigne, contenu):
                 print(f"  ✓ Réponse de {modele} en {time.time() - debut:.0f} s", flush=True)
                 return donnees
             except errors.APIError as e:
-                derniere = e
-                print(f"  ⚠ {modele} : erreur {e.code}, {str(e)[:160]}", flush=True)
+                cause = {429: "quota gratuit atteint (429)", 503: "modèle saturé chez Google (503)",
+                         404: "modèle arrêté (404)", 400: "demande ou clé refusée (400)",
+                         403: "clé refusée (403)"}.get(e.code, f"erreur {e.code}")
+                print(f"  ⚠ {modele} : {cause} : {str(e)[:200]}", flush=True)
                 if e.code not in (429, 500, 502, 503, 504):
-                    modeles.remove(modele)              # modèle arrêté ou refusé : inutile d'insister
+                    modeles.remove(modele)              # inutile d'insister
             except Exception as e:                      # délai dépassé, réponse vide ou JSON cassé
-                derniere = e
-                print(f"  ⚠ {modele} : {type(e).__name__} après {time.time() - debut:.0f} s", flush=True)
-    raise RuntimeError(f"Aucun modèle Gemini n'a répondu. Dernière erreur : {derniere}")
+                duree = time.time() - debut
+                cause = f"pas de réponse en {DELAI_MAX} s" if duree >= DELAI_MAX - 1 else f"réponse illisible ({type(e).__name__})"
+                print(f"  ⚠ {modele} : {cause}", flush=True)
+            echecs.setdefault(modele, []).append(cause)
+    resume = " ; ".join(f"{m} : {', '.join(dict.fromkeys(c))}" for m, c in echecs.items())
+    raise RuntimeError(f"Aucun modèle Gemini n'a répondu. {resume}")
 
 
 def _json(texte):
@@ -104,9 +116,17 @@ def _json(texte):
 
 def choisir(articles, criteres, deja_traites):
     """Renvoie les articles retenus, chacun avec son « niveau »."""
-    liste = [{"id": i, "titre": a["titre_original"][:200], "extrait": a["extrait"][:400],
+    # Moins de texte à lire = réponse plus rapide. On garde les plus récents de chaque source.
+    lus, compte = [], {}
+    for i in sorted(range(len(articles)), key=lambda i: articles[i]["date"], reverse=True):
+        source = articles[i]["source"]
+        compte[source] = compte.get(source, 0) + 1
+        if compte[source] <= MAX_LUS_PAR_SOURCE:
+            lus.append(i)
+    print(f"  {len(lus)} article(s) soumis à Gemini", flush=True)
+    liste = [{"id": i, "titre": a["titre_original"][:200], "extrait": a["extrait"][:250],
               "source": a["source"], "langue": a["langue"], "type": a["type"],
-              "date": a["date"].date().isoformat()} for i, a in enumerate(articles)]
+              "date": a["date"].date().isoformat()} for i, a in ((i, articles[i]) for i in lus)]
     rep = _appeler(CONSIGNE_CHOIX,
                    f"# CRITÈRES\n{criteres}\n\n# DÉJÀ TRAITÉS\n" + "\n".join(f"- {t}" for t in deja_traites)
                    + f"\n\n# ARTICLES\n{json.dumps(liste, ensure_ascii=False)}")
