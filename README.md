@@ -1,6 +1,6 @@
-# 🐦‍⬛ HUGINN — Bot de veille technologique ARQUUS
+# 🐦‍⬛ HUGINN — Agent IA de veille en sources ouvertes (OSINT)
 
-Chaque lundi, HUGINN lit les flux RSS de la défense terrestre, choisit les articles utiles à ARQUUS (groupe John Cockerill Defense), les résume en français et les envoie par mail.
+Chaque lundi, HUGINN lit des flux RSS, choisit avec l'IA les articles utiles à une organisation, les résume en français et les envoie par mail. L'organisation et le domaine suivi sont décrits dans le secret `HUGINN_CRITERES`.
 
 ---
 
